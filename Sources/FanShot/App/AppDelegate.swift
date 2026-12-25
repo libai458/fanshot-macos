@@ -78,6 +78,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let areaItem = makeMenuItem("区域截图", symbol: "crop", key: "2", modifiers: [.command, .shift], action: #selector(actionAreaCapture))
         let winItem = makeMenuItem("窗口截图", symbol: "macwindow", key: "1", modifiers: [.command, .shift], action: #selector(actionWindowCapture))
         let fullItem = makeMenuItem("全屏截图", symbol: "rectangle.dashed", key: "3", modifiers: [.option, .shift], action: #selector(actionFullscreenCapture))
+        let pinClipItem = makeMenuItem("贴图剪贴板 / 最近截图", symbol: "pin.fill", key: "p", modifiers: [.option, .shift], action: #selector(actionPinClipboard))
+        let editLastItem = makeMenuItem("编辑最近截图", symbol: "pencil.and.outline", key: "e", modifiers: [.option, .shift], action: #selector(actionEditLastCapture))
         let ocrItem = makeMenuItem("区域 OCR / 二维码识别", symbol: "text.viewfinder", key: "o", modifiers: [.option, .shift], action: #selector(actionOCRCapture))
         let colorItem = makeMenuItem("屏幕取色器", symbol: "eyedropper", key: "c", modifiers: [.option, .shift], action: #selector(actionColorPicker))
 
@@ -85,9 +87,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(winItem)
         menu.addItem(fullItem)
         menu.addItem(.separator())
+        menu.addItem(pinClipItem)
+        menu.addItem(editLastItem)
+        menu.addItem(.separator())
         menu.addItem(ocrItem)
         menu.addItem(colorItem)
         menu.addItem(.separator())
+
+        // Quick post-capture behavior switcher
+        let behaviorMenu = NSMenu()
+        let currentBehavior = AppSettings.shared.postCaptureBehavior
+        for behavior in PostCaptureBehavior.allCases {
+            let item = NSMenuItem(title: behavior.label, action: #selector(actionSelectBehavior(_:)), keyEquivalent: "")
+            item.representedObject = behavior.rawValue
+            item.state = (behavior == currentBehavior) ? .on : .off
+            item.target = self
+            behaviorMenu.addItem(item)
+        }
+        let behaviorParent = NSMenuItem(title: "截图后默认行为", action: nil, keyEquivalent: "")
+        behaviorParent.image = NSImage(systemSymbolName: "bolt.fill", accessibilityDescription: nil)
+        behaviorParent.submenu = behaviorMenu
+        menu.addItem(behaviorParent)
 
         // History submenu
         let historyMenu = NSMenu()
@@ -162,6 +182,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         HotKeyManager.shared.register(keyCode: UInt32(kVK_ANSI_C), modifiers: optShift) { [weak self] in
             self?.startCapture(mode: .colorPicker, fromMenu: false)
         }
+        HotKeyManager.shared.register(keyCode: UInt32(kVK_ANSI_P), modifiers: optShift) { [weak self] in
+            self?.pinClipboardOrLastCapture()
+        }
+        HotKeyManager.shared.register(keyCode: UInt32(kVK_ANSI_E), modifiers: optShift) { [weak self] in
+            self?.editLastCapture()
+        }
     }
 
     // MARK: - Menu Actions
@@ -169,8 +195,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func actionAreaCapture() { startCapture(mode: .area, fromMenu: true) }
     @objc private func actionWindowCapture() { startCapture(mode: .window, fromMenu: true) }
     @objc private func actionFullscreenCapture() { startCapture(mode: .fullscreen, fromMenu: true) }
+    @objc private func actionPinClipboard() { pinClipboardOrLastCapture() }
+    @objc private func actionEditLastCapture() { editLastCapture() }
     @objc private func actionOCRCapture() { startCapture(mode: .ocr, fromMenu: true) }
     @objc private func actionColorPicker() { startCapture(mode: .colorPicker, fromMenu: true) }
+
+    @objc private func actionSelectBehavior(_ sender: NSMenuItem) {
+        guard let raw = sender.representedObject as? String,
+              let behavior = PostCaptureBehavior(rawValue: raw) else { return }
+        AppSettings.shared.postCaptureBehavior = behavior
+        ToastHUD.show("已设为：\(behavior.label)", systemImage: "bolt.fill", duration: 1.4)
+    }
 
     @objc private func actionOpenHistory(_ sender: NSMenuItem) {
         let items = HistoryManager.shared.items
@@ -193,7 +228,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             return
         }
         let win = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 460, height: 470),
+            contentRect: NSRect(x: 0, y: 0, width: 460, height: 520),
             styleMask: [.titled, .closable],
             backing: .buffered,
             defer: false
@@ -233,9 +268,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                     self.overlayCoordinator.start(
                         snapshots: snapshots,
                         mode: mode,
-                        onComplete: { [weak self] image, scale, finishedMode in
+                        onComplete: { [weak self] image, scale, finishedMode, behaviorOverride in
                             self?.isCapturing = false
-                            self?.handleCapturedImage(image, scaleFactor: scale, mode: finishedMode)
+                            self?.handleCapturedImage(image, scaleFactor: scale, mode: finishedMode, behaviorOverride: behaviorOverride)
                         },
                         onColorPicked: { [weak self] color in
                             self?.isCapturing = false
@@ -263,7 +298,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
-    private func handleCapturedImage(_ image: CGImage, scaleFactor: CGFloat, mode: CaptureMode) {
+    private func handleCapturedImage(
+        _ image: CGImage,
+        scaleFactor: CGFloat,
+        mode: CaptureMode,
+        behaviorOverride: PostCaptureBehavior? = nil
+    ) {
         if AppSettings.shared.playSoundOnCapture {
             NSSound(named: "Tink")?.play()
         }
@@ -283,15 +323,64 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         HistoryManager.shared.record(image: image, scaleFactor: scaleFactor)
 
         let pointSize = CGSize(width: CGFloat(image.width) / max(1, scaleFactor), height: CGFloat(image.height) / max(1, scaleFactor))
-        if AppSettings.shared.autoCopyOnCapture {
+        let effectiveBehavior = behaviorOverride ?? AppSettings.shared.postCaptureBehavior
+
+        if AppSettings.shared.autoCopyOnCapture || effectiveBehavior == .copyOnly {
             ClipboardHelper.copyImage(image, pointSize: pointSize)
         }
 
-        if AppSettings.shared.openEditorAfterAreaCapture || mode == .fullscreen {
+        switch effectiveBehavior {
+        case .copyOnly:
+            ToastHUD.show("已复制 · \(image.width)×\(image.height)", systemImage: "doc.on.doc.fill", duration: 1.1)
+        case .copyAndPin:
+            openPin(image: image, scaleFactor: scaleFactor)
+        case .copyAndEdit:
             openEditor(image: image, scaleFactor: scaleFactor)
-        } else {
-            ToastHUD.show("已截图并复制到剪贴板", systemImage: "checkmark.circle.fill")
         }
+    }
+
+    private func pinClipboardOrLastCapture() {
+        if let (cg, scale) = loadImageFromClipboard() {
+            openPin(image: cg, scaleFactor: scale)
+            return
+        }
+        if let last = HistoryManager.shared.items.first,
+           let cg = HistoryManager.shared.loadImage(for: last) {
+            openPin(image: cg, scaleFactor: last.scaleFactor)
+            return
+        }
+        ToastHUD.show("剪贴板和历史中暂无图片", systemImage: "photo", duration: 1.4)
+    }
+
+    private func editLastCapture() {
+        if let last = HistoryManager.shared.items.first,
+           let cg = HistoryManager.shared.loadImage(for: last) {
+            openEditor(image: cg, scaleFactor: last.scaleFactor)
+            return
+        }
+        if let (cg, scale) = loadImageFromClipboard() {
+            openEditor(image: cg, scaleFactor: scale)
+            return
+        }
+        ToastHUD.show("暂无可编辑的截图", systemImage: "photo", duration: 1.4)
+    }
+
+    private func loadImageFromClipboard() -> (CGImage, CGFloat)? {
+        let pb = NSPasteboard.general
+        let defaultScale = NSScreen.main?.backingScaleFactor ?? 2.0
+        if let pngData = pb.data(forType: .png),
+           let rep = NSBitmapImageRep(data: pngData),
+           let cg = rep.cgImage {
+            let scale = (rep.size.width > 0) ? max(1, CGFloat(cg.width) / rep.size.width) : defaultScale
+            return (cg, scale)
+        }
+        if let images = pb.readObjects(forClasses: [NSImage.self], options: nil) as? [NSImage],
+           let img = images.first,
+           let cg = img.cgImage(forProposedRect: nil, context: nil, hints: nil) {
+            let scale = (img.size.width > 0) ? max(1, CGFloat(cg.width) / img.size.width) : defaultScale
+            return (cg, scale)
+        }
+        return nil
     }
 
     private func openEditor(image: CGImage, scaleFactor: CGFloat) {

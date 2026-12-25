@@ -7,8 +7,12 @@ struct SettingsView: View {
     var body: some View {
         Form {
             Section("截图行为") {
-                Toggle("截图后自动复制到剪贴板", isOn: $settings.autoCopyOnCapture)
-                Toggle("区域/窗口截图后打开标注编辑器", isOn: $settings.openEditorAfterAreaCapture)
+                Picker("截图后默认动作", selection: $settings.postCaptureBehavior) {
+                    ForEach(PostCaptureBehavior.allCases) { behavior in
+                        Text(behavior.label).tag(behavior)
+                    }
+                }
+                Toggle("同时写入剪贴板（编辑/贴图模式下）", isOn: $settings.autoCopyOnCapture)
                 Toggle("选区时默认显示放大镜", isOn: $settings.showMagnifierByDefault)
                 Toggle("截图完成播放提示音", isOn: $settings.playSoundOnCapture)
             }
@@ -41,7 +45,9 @@ struct SettingsView: View {
                 shortcutRow("区域截图", "⌘ ⇧ 2")
                 shortcutRow("窗口截图", "⌘ ⇧ 1")
                 shortcutRow("全屏截图", "⌥ ⇧ 3")
-                shortcutRow("区域 OCR 识别", "⌥ ⇧ O")
+                shortcutRow("贴图剪贴板 / 最近截图", "⌥ ⇧ P")
+                shortcutRow("编辑最近截图", "⌥ ⇧ E")
+                shortcutRow("区域 OCR / 二维码识别", "⌥ ⇧ O")
                 shortcutRow("屏幕取色器", "⌥ ⇧ C")
             }
 
@@ -61,7 +67,7 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
-        .frame(width: 460, height: 470)
+        .frame(width: 460, height: 520)
     }
 
     private func shortcutRow(_ title: String, _ keys: String) -> some View {

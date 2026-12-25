@@ -366,9 +366,9 @@ final class CaptureOverlayView: NSView {
         } else if isRulerMode {
             modeHint = "像素尺模式：拖拽测量距离  ·  R 退出尺子  ·  ESC 取消"
         } else if isWindowMode {
-            modeHint = "点击窗口截图  ·  Space 切换区域  ·  C 复制色值  ·  R 像素尺  ·  L 放大镜  ·  ESC 取消"
+            modeHint = "点击复制  ·  ⌘点击贴图  ·  ⌥点击编辑  ·  Space 区域  ·  C 取色  ·  ESC 取消"
         } else {
-            modeHint = "拖拽选择区域  ·  Space 切换窗口  ·  C 复制色值  ·  R 像素尺  ·  L 放大镜  ·  ESC 取消"
+            modeHint = "拖拽复制  ·  ⌘松开贴图  ·  ⌥松开编辑  ·  Space 窗口  ·  R 尺子  ·  C 取色  ·  ESC 取消"
         }
 
         let font = NSFont.systemFont(ofSize: 12, weight: .medium)
@@ -441,7 +441,7 @@ final class CaptureOverlayView: NSView {
         if isWindowMode {
             updateHoveredWindow()
             if let win = hoveredWindow {
-                commitRect(win.frame)
+                commitRect(win.frame, behaviorOverride: overrideBehavior(for: event.modifierFlags))
             }
             return
         }
@@ -483,7 +483,7 @@ final class CaptureOverlayView: NSView {
 
         let rect = selectionRect.normalized
         if rect.width >= 4 && rect.height >= 4 {
-            commitRect(rect)
+            commitRect(rect, behaviorOverride: overrideBehavior(for: event.modifierFlags))
         } else {
             selectionRect = .zero
             needsDisplay = true
@@ -518,9 +518,9 @@ final class CaptureOverlayView: NSView {
                 let py = Int(floor(mousePos.y * snapshot.scaleFactor))
                 coordinator?.finishWithColor(pixelSampler.color(atTopLeftX: px, y: py))
             } else if isWindowMode, let win = hoveredWindow {
-                commitRect(win.frame)
+                commitRect(win.frame, behaviorOverride: overrideBehavior(for: event.modifierFlags))
             } else if selectionRect.normalized.width >= 4 && selectionRect.normalized.height >= 4 {
-                commitRect(selectionRect.normalized)
+                commitRect(selectionRect.normalized, behaviorOverride: overrideBehavior(for: event.modifierFlags))
             }
         case 123: moveCursor(dx: -step, dy: 0) // Left
         case 124: moveCursor(dx: step, dy: 0)  // Right
@@ -571,7 +571,13 @@ final class CaptureOverlayView: NSView {
         needsDisplay = true
     }
 
-    private func commitRect(_ pointRect: CGRect) {
+    private func overrideBehavior(for flags: NSEvent.ModifierFlags) -> PostCaptureBehavior? {
+        if flags.contains(.command) { return .copyAndPin }
+        if flags.contains(.option) { return .copyAndEdit }
+        return nil
+    }
+
+    private func commitRect(_ pointRect: CGRect, behaviorOverride: PostCaptureBehavior? = nil) {
         let pixelRect = CGRect(
             x: pointRect.minX * snapshot.scaleFactor,
             y: pointRect.minY * snapshot.scaleFactor,
@@ -582,6 +588,6 @@ final class CaptureOverlayView: NSView {
             coordinator?.cancel()
             return
         }
-        coordinator?.finishWithImage(cropped, scaleFactor: snapshot.scaleFactor, mode: initialMode)
+        coordinator?.finishWithImage(cropped, scaleFactor: snapshot.scaleFactor, mode: initialMode, behaviorOverride: behaviorOverride)
     }
 }

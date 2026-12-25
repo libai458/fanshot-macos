@@ -58,7 +58,7 @@ final class CaptureOverlayWindow: NSWindow {
 @MainActor
 final class CaptureOverlayCoordinator {
     private var windows: [CaptureOverlayWindow] = []
-    private var onComplete: ((CGImage, CGFloat, CaptureMode) -> Void)?
+    private var onComplete: ((CGImage, CGFloat, CaptureMode, PostCaptureBehavior?) -> Void)?
     private var onColorPicked: ((NSColor) -> Void)?
     private var onCancel: (() -> Void)?
     private var didFinish = false
@@ -66,7 +66,7 @@ final class CaptureOverlayCoordinator {
     func start(
         snapshots: [ScreenCaptureSnapshot],
         mode: CaptureMode,
-        onComplete: @escaping (CGImage, CGFloat, CaptureMode) -> Void,
+        onComplete: @escaping (CGImage, CGFloat, CaptureMode, PostCaptureBehavior?) -> Void,
         onColorPicked: @escaping (NSColor) -> Void,
         onCancel: @escaping () -> Void
     ) {
@@ -103,12 +103,12 @@ final class CaptureOverlayCoordinator {
         CATransaction.commit()
     }
 
-    func finishWithImage(_ image: CGImage, scaleFactor: CGFloat, mode: CaptureMode) {
+    func finishWithImage(_ image: CGImage, scaleFactor: CGFloat, mode: CaptureMode, behaviorOverride: PostCaptureBehavior? = nil) {
         guard !didFinish else { return }
         didFinish = true
         let callback = onComplete
         teardown()
-        callback?(image, scaleFactor, mode)
+        callback?(image, scaleFactor, mode, behaviorOverride)
     }
 
     func finishWithColor(_ color: NSColor) {

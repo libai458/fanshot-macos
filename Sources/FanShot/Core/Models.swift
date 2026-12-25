@@ -11,6 +11,22 @@ enum CaptureMode: String, Sendable {
     case colorPicker
 }
 
+enum PostCaptureBehavior: String, CaseIterable, Identifiable, Codable, Sendable {
+    case copyOnly
+    case copyAndEdit
+    case copyAndPin
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .copyOnly: return "仅复制到剪贴板（极速）"
+        case .copyAndEdit: return "复制并打开编辑器"
+        case .copyAndPin: return "复制并置顶贴图"
+        }
+    }
+}
+
 enum ExportImageFormat: String, CaseIterable, Identifiable, Codable {
     case png = "PNG"
     case jpeg = "JPEG"

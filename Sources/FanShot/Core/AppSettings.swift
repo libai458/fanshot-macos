@@ -23,8 +23,8 @@ final class AppSettings: ObservableObject {
         didSet { defaults.set(autoCopyOnCapture, forKey: "autoCopyOnCapture") }
     }
 
-    @Published var openEditorAfterAreaCapture: Bool {
-        didSet { defaults.set(openEditorAfterAreaCapture, forKey: "openEditorAfterAreaCapture") }
+    @Published var postCaptureBehavior: PostCaptureBehavior {
+        didSet { defaults.set(postCaptureBehavior.rawValue, forKey: "postCaptureBehavior") }
     }
 
     @Published var showMagnifierByDefault: Bool {
@@ -54,7 +54,12 @@ final class AppSettings: ObservableObject {
         let q = defaults.double(forKey: "jpegQuality")
         self.jpegQuality = q > 0 ? q : 0.92
         self.autoCopyOnCapture = defaults.object(forKey: "autoCopyOnCapture") as? Bool ?? true
-        self.openEditorAfterAreaCapture = defaults.object(forKey: "openEditorAfterAreaCapture") as? Bool ?? true
+        if let raw = defaults.string(forKey: "postCaptureBehavior"),
+           let behavior = PostCaptureBehavior(rawValue: raw) {
+            self.postCaptureBehavior = behavior
+        } else {
+            self.postCaptureBehavior = .copyOnly
+        }
         self.showMagnifierByDefault = defaults.object(forKey: "showMagnifierByDefault") as? Bool ?? true
         let maxH = defaults.integer(forKey: "maxHistoryCount")
         self.maxHistoryCount = maxH > 0 ? maxH : 20
