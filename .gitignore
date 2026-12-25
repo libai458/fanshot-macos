@@ -1,0 +1,29 @@
+# Swift Package Manager & Xcode build artifacts
+.build/
+.swiftpm/
+dist/
+*.xcodeproj/
+*.xcworkspace/
+DerivedData/
+xcuserdata/
+*.xcuserstate
+*.moved-aside
+*.ipa
+*.dSYM.zip
+*.dSYM
+
+# Generated assets / temporary files
+.build/icon_tmp/
+*.icns
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+Icon?
+._*
+
+# Local environment / secrets
+.env
+*.p12
+*.mobileprovision
