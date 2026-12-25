@@ -5,6 +5,7 @@ import SwiftUI
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var statusItem: NSStatusItem!
+    private let statusMenu = NSMenu()
     private let overlayCoordinator = CaptureOverlayCoordinator()
     private let ocrWindowController = OCRResultWindowController()
     private var editorControllers: [EditorWindowController] = []
@@ -55,17 +56,40 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private func setupStatusBar() {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        statusMenu.delegate = self
         if let button = statusItem.button {
             let icon = NSImage(systemSymbolName: "camera.viewfinder", accessibilityDescription: "FanShot")
             icon?.isTemplate = true
             button.image = icon
-            button.toolTip = "FanShot — 轻量截图与标注"
+            button.toolTip = "FanShot — 左键单击区域截图 · 右键打开菜单"
+            button.target = self
+            button.action = #selector(statusItemClicked(_:))
+            button.sendAction(on: [.leftMouseUp, .rightMouseUp])
         }
+        rebuildMenu(statusMenu)
+    }
 
-        let menu = NSMenu()
-        menu.delegate = self
-        statusItem.menu = menu
-        rebuildMenu(menu)
+    @objc private func statusItemClicked(_ sender: NSStatusBarButton) {
+        let event = NSApp.currentEvent
+        let isRightOrControlClick = event?.type == .rightMouseUp || (event?.modifierFlags.contains(.control) == true)
+
+        if isRightOrControlClick || !AppSettings.shared.leftClickStartsCapture {
+            showStatusMenu(from: sender)
+        } else {
+            startCapture(mode: .area, fromMenu: false)
+        }
+    }
+
+    private func showStatusMenu(from button: NSStatusBarButton) {
+        rebuildMenu(statusMenu)
+        statusItem.menu = statusMenu
+        button.performClick(nil)
+    }
+
+    func menuDidClose(_ menu: NSMenu) {
+        if menu === statusMenu {
+            statusItem.menu = nil
+        }
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
@@ -228,7 +252,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             return
         }
         let win = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 460, height: 520),
+            contentRect: NSRect(x: 0, y: 0, width: 460, height: 550),
             styleMask: [.titled, .closable],
             backing: .buffered,
             defer: false

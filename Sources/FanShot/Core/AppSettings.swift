@@ -27,6 +27,10 @@ final class AppSettings: ObservableObject {
         didSet { defaults.set(postCaptureBehavior.rawValue, forKey: "postCaptureBehavior") }
     }
 
+    @Published var leftClickStartsCapture: Bool {
+        didSet { defaults.set(leftClickStartsCapture, forKey: "leftClickStartsCapture") }
+    }
+
     @Published var showMagnifierByDefault: Bool {
         didSet { defaults.set(showMagnifierByDefault, forKey: "showMagnifierByDefault") }
     }
@@ -60,6 +64,7 @@ final class AppSettings: ObservableObject {
         } else {
             self.postCaptureBehavior = .copyOnly
         }
+        self.leftClickStartsCapture = defaults.object(forKey: "leftClickStartsCapture") as? Bool ?? true
         self.showMagnifierByDefault = defaults.object(forKey: "showMagnifierByDefault") as? Bool ?? true
         let maxH = defaults.integer(forKey: "maxHistoryCount")
         self.maxHistoryCount = maxH > 0 ? maxH : 20

@@ -7,6 +7,7 @@ struct SettingsView: View {
     var body: some View {
         Form {
             Section("截图行为") {
+                Toggle("左键点击菜单栏图标直接截图（右键打开菜单）", isOn: $settings.leftClickStartsCapture)
                 Picker("截图后默认动作", selection: $settings.postCaptureBehavior) {
                     ForEach(PostCaptureBehavior.allCases) { behavior in
                         Text(behavior.label).tag(behavior)
@@ -67,7 +68,7 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
-        .frame(width: 460, height: 520)
+        .frame(width: 460, height: 550)
     }
 
     private func shortcutRow(_ title: String, _ keys: String) -> some View {
