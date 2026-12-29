@@ -78,6 +78,13 @@ final class HotKeyManager {
         return id
     }
 
+    func unregister(id: UInt32) {
+        if let ref = hotKeyRefs.removeValue(forKey: id) {
+            UnregisterEventHotKey(ref)
+        }
+        handlers.removeValue(forKey: id)
+    }
+
     func unregisterAll() {
         for (_, ref) in hotKeyRefs {
             UnregisterEventHotKey(ref)

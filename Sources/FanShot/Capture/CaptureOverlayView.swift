@@ -490,6 +490,10 @@ final class CaptureOverlayView: NSView {
         }
     }
 
+    override func cancelOperation(_ sender: Any?) {
+        coordinator?.cancel()
+    }
+
     override func rightMouseDown(with event: NSEvent) {
         coordinator?.cancel()
     }
