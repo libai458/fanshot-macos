@@ -20,7 +20,8 @@ let package = Package(
                 .linkedFramework("Vision"),
                 .linkedFramework("CoreImage"),
                 .linkedFramework("Carbon"),
-                .linkedFramework("UniformTypeIdentifiers")
+                .linkedFramework("UniformTypeIdentifiers"),
+                .linkedFramework("ServiceManagement")
             ]
         )
     ]

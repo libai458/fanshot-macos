@@ -19,6 +19,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         setupStatusBar()
         registerGlobalHotKeys()
 
+        if CommandLine.arguments.contains("--enable-launch-at-login") {
+            let ok = LaunchAtLoginManager.shared.setEnabled(true)
+            if ok && LaunchAtLoginManager.shared.requiresApproval {
+                ToastHUD.show("请在系统设置中批准 FanShot 登录项", systemImage: "gearshape", duration: 2.5)
+            }
+        }
+
         // Prompt politely once if Screen Recording permission is not granted yet.
         if !ScreenCaptureService.shared.hasPermission(requestIfNeeded: false) {
             ToastHUD.show("首次使用请允许屏幕录制权限", systemImage: "camera.viewfinder", duration: 2.5)
@@ -161,6 +168,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         menu.addItem(.separator())
 
+        let launchItem = NSMenuItem(title: "开机自动启动", action: #selector(actionToggleLaunchAtLogin), keyEquivalent: "")
+        launchItem.target = self
+        launchItem.state = LaunchAtLoginManager.shared.isEnabled ? .on : .off
+        menu.addItem(launchItem)
+
         let settingsItem = NSMenuItem(title: "偏好设置…", action: #selector(actionOpenSettings), keyEquivalent: ",")
         settingsItem.target = self
         settingsItem.image = NSImage(systemSymbolName: "gearshape", accessibilityDescription: nil)
@@ -245,6 +257,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         ToastHUD.show("已清空历史记录")
     }
 
+    @objc private func actionToggleLaunchAtLogin() {
+        let target = !LaunchAtLoginManager.shared.isEnabled
+        if LaunchAtLoginManager.shared.setEnabled(target) {
+            if target && LaunchAtLoginManager.shared.requiresApproval {
+                ToastHUD.show("请在系统设置中批准登录项", systemImage: "gearshape", duration: 2.2)
+            } else {
+                ToastHUD.show(target ? "已开启开机自启" : "已关闭开机自启", systemImage: "power")
+            }
+        } else {
+            let msg = LaunchAtLoginManager.shared.lastError ?? "未知错误"
+            ToastHUD.show("设置开机自启失败：\(msg)", systemImage: "xmark.circle.fill", duration: 2.4)
+        }
+    }
+
     @objc private func actionOpenSettings() {
         if let win = settingsWindow {
             win.makeKeyAndOrderFront(nil)
@@ -252,7 +278,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             return
         }
         let win = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 460, height: 550),
+            contentRect: NSRect(x: 0, y: 0, width: 460, height: 610),
             styleMask: [.titled, .closable],
             backing: .buffered,
             defer: false

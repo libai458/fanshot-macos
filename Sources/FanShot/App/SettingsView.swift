@@ -3,9 +3,36 @@ import SwiftUI
 
 struct SettingsView: View {
     @ObservedObject var settings = AppSettings.shared
+    @ObservedObject var launchAtLogin = LaunchAtLoginManager.shared
 
     var body: some View {
         Form {
+            Section("通用") {
+                Toggle("开机自动启动", isOn: Binding(
+                    get: { launchAtLogin.isEnabled },
+                    set: { newValue in
+                        launchAtLogin.setEnabled(newValue)
+                    }
+                ))
+                if launchAtLogin.requiresApproval {
+                    HStack {
+                        Label("需在系统设置中批准后台登录项", systemImage: "exclamationmark.triangle.fill")
+                            .font(.caption)
+                            .foregroundColor(.orange)
+                        Spacer()
+                        Button("打开登录项设置") {
+                            launchAtLogin.openLoginItemsSettings()
+                        }
+                        .controlSize(.small)
+                    }
+                }
+                if let err = launchAtLogin.lastError, !err.isEmpty {
+                    Text("设置失败：\(err)")
+                        .font(.caption)
+                        .foregroundColor(.red)
+                }
+            }
+
             Section("截图行为") {
                 Toggle("左键点击菜单栏图标直接截图（右键打开菜单）", isOn: $settings.leftClickStartsCapture)
                 Picker("截图后默认动作", selection: $settings.postCaptureBehavior) {
@@ -68,7 +95,13 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
-        .frame(width: 460, height: 550)
+        .frame(width: 460, height: 610)
+        .onAppear {
+            launchAtLogin.refresh()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            launchAtLogin.refresh()
+        }
     }
 
     private func shortcutRow(_ title: String, _ keys: String) -> some View {
