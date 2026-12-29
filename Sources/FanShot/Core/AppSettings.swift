@@ -47,6 +47,22 @@ final class AppSettings: ObservableObject {
         didSet { defaults.set(filenamePrefix, forKey: "filenamePrefix") }
     }
 
+    @Published var clipboardToastEnabled: Bool {
+        didSet { defaults.set(clipboardToastEnabled, forKey: "clipboardToastEnabled") }
+    }
+
+    @Published var clipboardToastPosition: ToastPosition {
+        didSet { defaults.set(clipboardToastPosition.rawValue, forKey: "clipboardToastPosition") }
+    }
+
+    @Published var clipboardToastShowPreview: Bool {
+        didSet { defaults.set(clipboardToastShowPreview, forKey: "clipboardToastShowPreview") }
+    }
+
+    @Published var clipboardToastPlaySound: Bool {
+        didSet { defaults.set(clipboardToastPlaySound, forKey: "clipboardToastPlaySound") }
+    }
+
     private init() {
         let desktop = FileManager.default.urls(for: .desktopDirectory, in: .userDomainMask).first?.path ?? NSHomeDirectory()
         self.defaultSaveFolder = defaults.string(forKey: "defaultSaveFolder") ?? desktop
@@ -70,6 +86,15 @@ final class AppSettings: ObservableObject {
         self.maxHistoryCount = maxH > 0 ? maxH : 20
         self.playSoundOnCapture = defaults.object(forKey: "playSoundOnCapture") as? Bool ?? false
         self.filenamePrefix = defaults.string(forKey: "filenamePrefix") ?? "FanShot"
+        self.clipboardToastEnabled = defaults.object(forKey: "clipboardToastEnabled") as? Bool ?? true
+        if let rawPos = defaults.string(forKey: "clipboardToastPosition"),
+           let pos = ToastPosition(rawValue: rawPos) {
+            self.clipboardToastPosition = pos
+        } else {
+            self.clipboardToastPosition = .topCenter
+        }
+        self.clipboardToastShowPreview = defaults.object(forKey: "clipboardToastShowPreview") as? Bool ?? true
+        self.clipboardToastPlaySound = defaults.object(forKey: "clipboardToastPlaySound") as? Bool ?? false
     }
 
     func suggestedFilename() -> String {

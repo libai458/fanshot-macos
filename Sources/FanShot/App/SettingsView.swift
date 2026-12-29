@@ -45,6 +45,20 @@ struct SettingsView: View {
                 Toggle("截图完成播放提示音", isOn: $settings.playSoundOnCapture)
             }
 
+            Section("复制提示") {
+                Toggle("全局复制成功提示（文本 / 图片 / 文件）", isOn: $settings.clipboardToastEnabled)
+                Picker("提示位置", selection: $settings.clipboardToastPosition) {
+                    ForEach(ToastPosition.allCases) { pos in
+                        Text(pos.label).tag(pos)
+                    }
+                }
+                .disabled(!settings.clipboardToastEnabled)
+                Toggle("显示内容简短预览（自动隐藏密码）", isOn: $settings.clipboardToastShowPreview)
+                    .disabled(!settings.clipboardToastEnabled)
+                Toggle("复制时播放轻提示音", isOn: $settings.clipboardToastPlaySound)
+                    .disabled(!settings.clipboardToastEnabled)
+            }
+
             Section("文件与导出") {
                 Picker("默认格式", selection: $settings.exportFormat) {
                     ForEach(ExportImageFormat.allCases) { fmt in
@@ -95,7 +109,7 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
-        .frame(width: 460, height: 610)
+        .frame(width: 460, height: 700)
         .onAppear {
             launchAtLogin.refresh()
         }

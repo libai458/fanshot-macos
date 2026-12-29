@@ -27,6 +27,22 @@ enum PostCaptureBehavior: String, CaseIterable, Identifiable, Codable, Sendable 
     }
 }
 
+enum ToastPosition: String, CaseIterable, Identifiable, Codable, Sendable {
+    case topCenter
+    case bottomCenter
+    case nearCursor
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .topCenter: return "屏幕顶部"
+        case .bottomCenter: return "屏幕底部"
+        case .nearCursor: return "鼠标附近"
+        }
+    }
+}
+
 enum ExportImageFormat: String, CaseIterable, Identifiable, Codable {
     case png = "PNG"
     case jpeg = "JPEG"

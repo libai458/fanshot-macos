@@ -119,12 +119,18 @@ final class ToastHUD {
     private static var window: NSPanel?
     private static var dismissWorkItem: DispatchWorkItem?
 
-    static func show(_ message: String, systemImage: String = "checkmark.circle.fill", duration: TimeInterval = 1.6) {
+    static func show(
+        _ message: String,
+        systemImage: String = "checkmark.circle.fill",
+        duration: TimeInterval = 1.6,
+        position: ToastPosition = .bottomCenter,
+        iconTint: NSColor = .white
+    ) {
         dismissWorkItem?.cancel()
         window?.orderOut(nil)
 
         let panel = NSPanel(
-            contentRect: NSRect(x: 0, y: 0, width: 220, height: 48),
+            contentRect: NSRect(x: 0, y: 0, width: 220, height: 44),
             styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered,
             defer: false
@@ -132,6 +138,7 @@ final class ToastHUD {
         panel.isOpaque = false
         panel.backgroundColor = .clear
         panel.hasShadow = true
+        panel.animationBehavior = .none
         panel.level = .statusBar
         panel.ignoresMouseEvents = true
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient]
@@ -143,52 +150,64 @@ final class ToastHUD {
         visual.wantsLayer = true
         visual.layer?.cornerRadius = 12
         visual.layer?.masksToBounds = true
+        visual.layer?.borderWidth = 0.75
+        visual.layer?.borderColor = NSColor.white.withAlphaComponent(0.16).cgColor
 
         let icon = NSImageView()
         icon.image = NSImage(systemSymbolName: systemImage, accessibilityDescription: nil)?
-            .withSymbolConfiguration(.init(pointSize: 16, weight: .semibold))
-        icon.contentTintColor = .white
+            .withSymbolConfiguration(.init(pointSize: 15, weight: .semibold))
+        icon.contentTintColor = iconTint
         icon.translatesAutoresizingMaskIntoConstraints = false
 
         let label = NSTextField(labelWithString: message)
-        label.font = .systemFont(ofSize: 13.5, weight: .medium)
+        label.font = .systemFont(ofSize: 13, weight: .medium)
         label.textColor = .white
+        label.lineBreakMode = .byTruncatingTail
+        label.maximumNumberOfLines = 1
         label.translatesAutoresizingMaskIntoConstraints = false
 
         visual.addSubview(icon)
         visual.addSubview(label)
         NSLayoutConstraint.activate([
-            icon.leadingAnchor.constraint(equalTo: visual.leadingAnchor, constant: 16),
+            icon.leadingAnchor.constraint(equalTo: visual.leadingAnchor, constant: 14),
             icon.centerYAnchor.constraint(equalTo: visual.centerYAnchor),
             label.leadingAnchor.constraint(equalTo: icon.trailingAnchor, constant: 8),
-            label.trailingAnchor.constraint(equalTo: visual.trailingAnchor, constant: -16),
-            label.centerYAnchor.constraint(equalTo: visual.centerYAnchor)
+            label.trailingAnchor.constraint(equalTo: visual.trailingAnchor, constant: -14),
+            label.centerYAnchor.constraint(equalTo: visual.centerYAnchor),
+            label.widthAnchor.constraint(lessThanOrEqualToConstant: 360)
         ])
 
         panel.contentView = visual
         visual.layoutSubtreeIfNeeded()
         let fittingSize = visual.fittingSize
-        let width = max(160, fittingSize.width)
-        let height: CGFloat = 44
+        let width = min(420, max(140, fittingSize.width))
+        let height: CGFloat = 40
 
         let mouse = NSEvent.mouseLocation
         let screen = NSScreen.screens.first(where: { $0.frame.contains(mouse) }) ?? NSScreen.main
         if let vf = screen?.visibleFrame {
-            panel.setFrame(
-                NSRect(
-                    x: vf.midX - width / 2,
-                    y: vf.minY + 80,
-                    width: width,
-                    height: height
-                ),
-                display: true
-            )
+            let origin: NSPoint
+            switch position {
+            case .topCenter:
+                origin = NSPoint(x: vf.midX - width / 2, y: vf.maxY - height - 22)
+            case .bottomCenter:
+                origin = NSPoint(x: vf.midX - width / 2, y: vf.minY + 80)
+            case .nearCursor:
+                var x = mouse.x + 18
+                var y = mouse.y + 18
+                if x + width > vf.maxX - 10 { x = mouse.x - width - 18 }
+                if y + height > vf.maxY - 10 { y = mouse.y - height - 18 }
+                x = max(vf.minX + 10, x)
+                y = max(vf.minY + 10, y)
+                origin = NSPoint(x: x, y: y)
+            }
+            panel.setFrame(NSRect(origin: origin, size: NSSize(width: width, height: height)), display: true)
         }
 
         panel.alphaValue = 0
         panel.orderFrontRegardless()
         NSAnimationContext.runAnimationGroup { ctx in
-            ctx.duration = 0.14
+            ctx.duration = 0.1
             panel.animator().alphaValue = 1
         }
 
@@ -197,7 +216,7 @@ final class ToastHUD {
         let item = DispatchWorkItem { [weak panel] in
             guard let panel else { return }
             NSAnimationContext.runAnimationGroup({ ctx in
-                ctx.duration = 0.25
+                ctx.duration = 0.2
                 panel.animator().alphaValue = 0
             }, completionHandler: {
                 panel.orderOut(nil)
@@ -220,11 +239,13 @@ enum ClipboardHelper {
             pasteboard.setData(png, forType: .png)
         }
         pasteboard.writeObjects([nsImage])
+        ClipboardMonitor.shared.acknowledgeCurrentChangeCount()
     }
 
     static func copyText(_ text: String) {
         let pasteboard = NSPasteboard.general
         pasteboard.clearContents()
         pasteboard.setString(text, forType: .string)
+        ClipboardMonitor.shared.acknowledgeCurrentChangeCount()
     }
 }

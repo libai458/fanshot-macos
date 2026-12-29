@@ -18,6 +18,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         setupMainMenu()
         setupStatusBar()
         registerGlobalHotKeys()
+        ClipboardMonitor.shared.start()
 
         if CommandLine.arguments.contains("--enable-launch-at-login") {
             let ok = LaunchAtLoginManager.shared.setEnabled(true)
@@ -56,6 +57,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        ClipboardMonitor.shared.stop()
         HotKeyManager.shared.unregisterAll()
     }
 
@@ -168,6 +170,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         menu.addItem(.separator())
 
+        let clipToastItem = NSMenuItem(title: "复制成功提示", action: #selector(actionToggleClipboardToast), keyEquivalent: "")
+        clipToastItem.target = self
+        clipToastItem.state = AppSettings.shared.clipboardToastEnabled ? .on : .off
+        menu.addItem(clipToastItem)
+
         let launchItem = NSMenuItem(title: "开机自动启动", action: #selector(actionToggleLaunchAtLogin), keyEquivalent: "")
         launchItem.target = self
         launchItem.state = LaunchAtLoginManager.shared.isEnabled ? .on : .off
@@ -257,6 +264,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         ToastHUD.show("已清空历史记录")
     }
 
+    @objc private func actionToggleClipboardToast() {
+        let next = !AppSettings.shared.clipboardToastEnabled
+        AppSettings.shared.clipboardToastEnabled = next
+        ToastHUD.show(
+            next ? "已开启复制成功提示" : "已关闭复制成功提示",
+            systemImage: next ? "checkmark.circle.fill" : "bell.slash",
+            position: AppSettings.shared.clipboardToastPosition,
+            iconTint: next ? NSColor(hex: 0x34C759) : .white
+        )
+    }
+
     @objc private func actionToggleLaunchAtLogin() {
         let target = !LaunchAtLoginManager.shared.isEnabled
         if LaunchAtLoginManager.shared.setEnabled(target) {
@@ -278,7 +296,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             return
         }
         let win = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 460, height: 610),
+            contentRect: NSRect(x: 0, y: 0, width: 460, height: 700),
             styleMask: [.titled, .closable],
             backing: .buffered,
             defer: false
@@ -381,7 +399,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         switch effectiveBehavior {
         case .copyOnly:
-            ToastHUD.show("已复制 · \(image.width)×\(image.height)", systemImage: "doc.on.doc.fill", duration: 1.1)
+            ToastHUD.show(
+                "已复制 · \(image.width)×\(image.height)",
+                systemImage: "doc.on.doc.fill",
+                duration: 1.25,
+                position: AppSettings.shared.clipboardToastPosition,
+                iconTint: NSColor(hex: 0x34C759)
+            )
         case .copyAndPin:
             openPin(image: image, scaleFactor: scaleFactor)
         case .copyAndEdit:
