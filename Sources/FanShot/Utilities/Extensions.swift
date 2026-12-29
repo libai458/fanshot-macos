@@ -204,23 +204,14 @@ final class ToastHUD {
             panel.setFrame(NSRect(origin: origin, size: NSSize(width: width, height: height)), display: true)
         }
 
-        panel.alphaValue = 0
+        panel.alphaValue = 1
+        panel.displayIfNeeded()
         panel.orderFrontRegardless()
-        NSAnimationContext.runAnimationGroup { ctx in
-            ctx.duration = 0.1
-            panel.animator().alphaValue = 1
-        }
 
         window = panel
 
         let item = DispatchWorkItem { [weak panel] in
-            guard let panel else { return }
-            NSAnimationContext.runAnimationGroup({ ctx in
-                ctx.duration = 0.2
-                panel.animator().alphaValue = 0
-            }, completionHandler: {
-                panel.orderOut(nil)
-            })
+            panel?.orderOut(nil)
         }
         dismissWorkItem = item
         DispatchQueue.main.asyncAfter(deadline: .now() + duration, execute: item)

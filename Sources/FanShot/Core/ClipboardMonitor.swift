@@ -1,4 +1,5 @@
 import AppKit
+import CoreGraphics
 import Foundation
 import ImageIO
 
@@ -36,8 +37,8 @@ final class ClipboardMonitor {
         "goldendict"
     ]
 
-    /// Wait briefly for save-copy-restore helpers (like Easydict) to put the original clipboard back.
-    private static let settleDelay: TimeInterval = 0.35
+    /// Wait briefly for mouse-triggered save-copy-restore helpers (like Easydict) to restore the clipboard.
+    private static let settleDelay: TimeInterval = 0.28
 
     private struct PasteboardFingerprint: Equatable {
         enum Kind: Equatable {
@@ -58,12 +59,12 @@ final class ClipboardMonitor {
         let pb = NSPasteboard.general
         lastChangeCount = pb.changeCount
         lastFingerprint = computeFingerprint(pb)
-        let newTimer = Timer.scheduledTimer(withTimeInterval: 0.12, repeats: true) { [weak self] _ in
+        let newTimer = Timer.scheduledTimer(withTimeInterval: 0.03, repeats: true) { [weak self] _ in
             Task { @MainActor in
                 self?.pollPasteboard()
             }
         }
-        newTimer.tolerance = 0.03
+        newTimer.tolerance = 0.01
         RunLoop.main.add(newTimer, forMode: .common)
         pollTimer = newTimer
     }
@@ -100,13 +101,39 @@ final class ClipboardMonitor {
             return
         }
 
-        // Capture cursor location right when the copy happens (not after the 0.35s settle delay).
-        if pendingAnchorPoint == nil {
-            pendingAnchorPoint = NSEvent.mouseLocation
+        // Capture cursor location right when the copy happens (not after any settle delay).
+        let currentAnchor = pendingAnchorPoint ?? NSEvent.mouseLocation
+        pendingAnchorPoint = currentAnchor
+
+        // Fast path: if a physical hardware key was pressed moments ago (e.g. Cmd+C),
+        // show the toast immediately with zero settle delay.
+        // Synthetic Cmd+C posted by selection-translators (like Easydict) does NOT update .hidSystemState.
+        let secondsSinceHardwareKey = CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: .keyDown)
+        if secondsSinceHardwareKey < 0.35 {
+            let types = Set(pb.types ?? [])
+            if !types.isDisjoint(with: Self.transientTypes) {
+                lastFingerprint = computeFingerprint(pb)
+                pendingAnchorPoint = nil
+                return
+            }
+            if let source = pb.string(forType: .init("org.nspasteboard.source"))?.lowercased(),
+               Self.ignoredSourceSubstrings.contains(where: { source.contains($0) }) {
+                lastFingerprint = computeFingerprint(pb)
+                pendingAnchorPoint = nil
+                return
+            }
+            let currentFP = computeFingerprint(pb)
+            if currentFP != lastFingerprint && currentFP.kind != .empty {
+                settleWorkItem?.cancel()
+                settleWorkItem = nil
+                pendingAnchorPoint = nil
+                lastFingerprint = currentFP
+                presentToast(for: pb, types: types, anchorPoint: currentAnchor)
+                return
+            }
         }
 
-        // Schedule a settle check; if another change happens inside the window (e.g. Easydict restoring),
-        // reset the wait slightly so we inspect the final settled clipboard content.
+        // Slow/safe path (mouse-driven Copy or synthetic selection grab): wait briefly to filter restores.
         settleWorkItem?.cancel()
         let work = DispatchWorkItem { [weak self] in
             Task { @MainActor in
@@ -151,7 +178,10 @@ final class ClipboardMonitor {
         }
 
         lastFingerprint = currentFP
+        presentToast(for: pb, types: types, anchorPoint: anchorPoint)
+    }
 
+    private func presentToast(for pb: NSPasteboard, types: Set<NSPasteboard.PasteboardType>, anchorPoint: NSPoint?) {
         let settings = AppSettings.shared
         guard settings.clipboardToastEnabled else { return }
 
@@ -162,7 +192,7 @@ final class ClipboardMonitor {
         ToastHUD.show(
             message,
             systemImage: symbol,
-            duration: 1.35,
+            duration: 1.15,
             position: settings.clipboardToastPosition,
             iconTint: NSColor(hex: 0x34C759),
             anchorPoint: anchorPoint
