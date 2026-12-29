@@ -44,7 +44,7 @@
 
 ## 下载与使用（免编译）
 
-1. 前往 [Releases](https://github.com/libai458/fanshot-macos/releases/latest) 下载 `FanShot-v1.0.0-arm64.zip`
+1. 前往 [Releases](https://github.com/libai458/fanshot-macos/releases/latest) 下载 `FanShot-v1.1.0-arm64.zip`
 2. 解压后将 `FanShot.app` 拖入「应用程序」文件夹并打开
 3. 若首次打开时系统提示“无法验证开发者”（未进行 Apple 公证），可执行以下命令移除隔离属性后重试，或在 **系统设置 → 隐私与安全性** 中点击“仍要打开”：
    ```bash
