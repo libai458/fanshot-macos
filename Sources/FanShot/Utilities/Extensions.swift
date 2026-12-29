@@ -124,7 +124,8 @@ final class ToastHUD {
         systemImage: String = "checkmark.circle.fill",
         duration: TimeInterval = 1.6,
         position: ToastPosition = .bottomCenter,
-        iconTint: NSColor = .white
+        iconTint: NSColor = .white,
+        anchorPoint: NSPoint? = nil
     ) {
         dismissWorkItem?.cancel()
         window?.orderOut(nil)
@@ -183,8 +184,8 @@ final class ToastHUD {
         let width = min(420, max(140, fittingSize.width))
         let height: CGFloat = 40
 
-        let mouse = NSEvent.mouseLocation
-        let screen = NSScreen.screens.first(where: { $0.frame.contains(mouse) }) ?? NSScreen.main
+        let anchor = anchorPoint ?? NSEvent.mouseLocation
+        let screen = NSScreen.screens.first(where: { $0.frame.contains(anchor) }) ?? NSScreen.main
         if let vf = screen?.visibleFrame {
             let origin: NSPoint
             switch position {
@@ -193,11 +194,10 @@ final class ToastHUD {
             case .bottomCenter:
                 origin = NSPoint(x: vf.midX - width / 2, y: vf.minY + 80)
             case .nearCursor:
-                var x = mouse.x + 18
-                var y = mouse.y + 18
-                if x + width > vf.maxX - 10 { x = mouse.x - width - 18 }
-                if y + height > vf.maxY - 10 { y = mouse.y - height - 18 }
-                x = max(vf.minX + 10, x)
+                var x = anchor.x - width / 2
+                var y = anchor.y + 22
+                if y + height > vf.maxY - 10 { y = anchor.y - height - 18 }
+                x = max(vf.minX + 10, min(x, vf.maxX - width - 10))
                 y = max(vf.minY + 10, y)
                 origin = NSPoint(x: x, y: y)
             }

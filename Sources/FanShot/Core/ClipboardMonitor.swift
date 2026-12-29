@@ -14,6 +14,7 @@ final class ClipboardMonitor {
     private var settleWorkItem: DispatchWorkItem?
     private var lastChangeCount: Int = NSPasteboard.general.changeCount
     private var lastFingerprint: PasteboardFingerprint?
+    private var pendingAnchorPoint: NSPoint?
 
     /// Privacy-sensitive payloads: still confirm copy, never show plaintext preview.
     private static let concealedTypes: Set<NSPasteboard.PasteboardType> = [
@@ -72,6 +73,7 @@ final class ClipboardMonitor {
         pollTimer = nil
         settleWorkItem?.cancel()
         settleWorkItem = nil
+        pendingAnchorPoint = nil
     }
 
     /// Marks the current pasteboard state as already handled (used when FanShot itself writes
@@ -80,6 +82,7 @@ final class ClipboardMonitor {
         let pb = NSPasteboard.general
         settleWorkItem?.cancel()
         settleWorkItem = nil
+        pendingAnchorPoint = nil
         lastChangeCount = pb.changeCount
         lastFingerprint = computeFingerprint(pb)
     }
@@ -93,7 +96,13 @@ final class ClipboardMonitor {
 
         guard AppSettings.shared.clipboardToastEnabled else {
             lastFingerprint = computeFingerprint(pb)
+            pendingAnchorPoint = nil
             return
+        }
+
+        // Capture cursor location right when the copy happens (not after the 0.35s settle delay).
+        if pendingAnchorPoint == nil {
+            pendingAnchorPoint = NSEvent.mouseLocation
         }
 
         // Schedule a settle check; if another change happens inside the window (e.g. Easydict restoring),
@@ -110,6 +119,8 @@ final class ClipboardMonitor {
 
     private func evaluateSettledPasteboard() {
         let pb = NSPasteboard.general
+        let anchorPoint = pendingAnchorPoint
+        pendingAnchorPoint = nil
         settleWorkItem = nil
 
         let types = Set(pb.types ?? [])
@@ -153,7 +164,8 @@ final class ClipboardMonitor {
             systemImage: symbol,
             duration: 1.35,
             position: settings.clipboardToastPosition,
-            iconTint: NSColor(hex: 0x34C759)
+            iconTint: NSColor(hex: 0x34C759),
+            anchorPoint: anchorPoint
         )
     }
 

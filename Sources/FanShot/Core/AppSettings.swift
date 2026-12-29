@@ -91,7 +91,7 @@ final class AppSettings: ObservableObject {
            let pos = ToastPosition(rawValue: rawPos) {
             self.clipboardToastPosition = pos
         } else {
-            self.clipboardToastPosition = .topCenter
+            self.clipboardToastPosition = .nearCursor
         }
         self.clipboardToastShowPreview = defaults.object(forKey: "clipboardToastShowPreview") as? Bool ?? true
         self.clipboardToastPlaySound = defaults.object(forKey: "clipboardToastPlaySound") as? Bool ?? false
