@@ -225,11 +225,18 @@ enum ClipboardHelper {
     static func copyImage(_ cgImage: CGImage, pointSize: CGSize) {
         let pasteboard = NSPasteboard.general
         pasteboard.clearContents()
-        let nsImage = NSImage(cgImage: cgImage, size: pointSize)
+        // Write a single NSPasteboardItem with PNG (and TIFF fallback/rep) instead of calling
+        // setData + writeObjects([nsImage]), which appends TWO separate items and makes apps
+        // like Apple Notes paste the screenshot twice.
+        let item = NSPasteboardItem()
         if let png = cgImage.pngData() {
-            pasteboard.setData(png, forType: .png)
+            item.setData(png, forType: .png)
         }
-        pasteboard.writeObjects([nsImage])
+        let nsImage = NSImage(cgImage: cgImage, size: pointSize)
+        if let tiff = nsImage.tiffRepresentation {
+            item.setData(tiff, forType: .tiff)
+        }
+        pasteboard.writeObjects([item])
         ClipboardMonitor.shared.acknowledgeCurrentChangeCount()
     }
 
